@@ -17,6 +17,8 @@ export interface AppConfig {
   adminName: string;
   cricApiKey: string | null;
   cricApiCacheTtlMs: number;
+  dataSportsApiKey: string | null;
+  dataSportsCacheTtlMs: number;
   llm: {
     geminiApiKey: string | null;
     geminiModel: string;
@@ -46,6 +48,8 @@ export function loadConfig(overrides?: Partial<AppConfig>): AppConfig {
     adminName: process.env.ADMIN_NAME || 'Match Referee',
     cricApiKey: process.env.CRICAPI_KEY?.trim() || null,
     cricApiCacheTtlMs: Math.max(10_000, Number(process.env.CRICAPI_CACHE_TTL_MS || 60_000)),
+    dataSportsApiKey: process.env.DATASPORTS_API_KEY?.trim() || null,
+    dataSportsCacheTtlMs: Math.max(5_000, Number(process.env.DATASPORTS_CACHE_TTL_MS || 15_000)),
     llm: {
       geminiApiKey: process.env.GEMINI_API_KEY?.trim() || null,
       geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',

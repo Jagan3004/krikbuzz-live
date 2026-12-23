@@ -189,6 +189,7 @@ export const api = {
       quota: { hitsToday?: number; hitsLimit?: number } | null;
       matches: Array<{
         id: string;
+        provider?: 'DataSportsAPI' | 'CricAPI';
         name: string;
         series?: string;
         matchType: string;

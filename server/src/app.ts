@@ -11,6 +11,7 @@ import { AppConfig, loadConfig } from './config.js';
 import { MatchSimulatorService } from './cricket/simulator.js';
 import { createStore, Store } from './db/index.js';
 import { CricApiService } from './external/cricApiService.js';
+import { DataSportsService } from './external/dataSportsService.js';
 import { WebSocketHub } from './realtime/wsHub.js';
 import { createAskRouter } from './routes/ask.js';
 import { createAuthRouter } from './routes/auth.js';
@@ -45,6 +46,7 @@ export async function createKrikbuzzServer(
   const rateLimiter = new SlidingWindowRateLimiter(5, 10_000);
   const simulator = new MatchSimulatorService(store, bus, llm, config.simulatorIntervalMs);
   const cricApi = new CricApiService(config);
+  const dataSports = new DataSportsService(config);
 
   const app = express();
   app.use(cors());
@@ -61,7 +63,7 @@ export async function createKrikbuzzServer(
   app.use('/api/matches/:id/chat', createChatRouter(store, bus, llm, config.jwtSecret, rateLimiter));
   app.use('/api/matches/:id/ask', createAskRouter(store, llm));
   app.use('/api/matches/:id/simulate', createSimulateRouter(store, simulator, config.jwtSecret));
-  app.use('/api/external', createExternalMatchesRouter(cricApi, store, bus, config.jwtSecret));
+  app.use('/api/external', createExternalMatchesRouter(cricApi, dataSports, store, bus, config.jwtSecret));
 
   // Serve built React PWA static assets when available
   const currentDir = path.dirname(fileURLToPath(import.meta.url));
@@ -110,6 +112,7 @@ export async function createKrikbuzzServer(
   const close = async (): Promise<void> => {
     simulator.stop();
     cricApi.stop();
+    dataSports.stop();
     await wsHub.close();
     if (!injectedBus) {
       await bus.close();

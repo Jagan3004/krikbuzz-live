@@ -5,6 +5,7 @@ import { UserPublic } from '../types';
 
 interface ExternalMatch {
   id: string;
+  provider?: 'DataSportsAPI' | 'CricAPI';
   name: string;
   series?: string;
   matchType: string;
@@ -54,7 +55,7 @@ export function RealMatchesPanel({ user, onImportedMatch }: RealMatchesPanelProp
       setQuota(res.quota);
       if (res.error) setError(res.error);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to fetch CricAPI feed');
+      setError(err instanceof Error ? err.message : 'Unable to fetch external live matches');
     } finally {
       setLoading(false);
     }
@@ -64,11 +65,24 @@ export function RealMatchesPanel({ user, onImportedMatch }: RealMatchesPanelProp
     void loadFeed(false);
   }, []);
 
+  // Auto-refresh an open live DataSportsAPI scorecard every 15s
+  useEffect(() => {
+    if (!selectedScorecard?.id.startsWith('ds:')) return;
+    const timer = window.setInterval(() => {
+      void api
+        .getExternalScorecard(selectedScorecard.id)
+        .then((res) => setSelectedScorecard(res.scorecard))
+        .catch(() => undefined);
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [selectedScorecard?.id]);
+
   if (!enabled && !loading) {
     return null;
   }
 
-  const filtered = matches.filter((m) => (filter === 'all' ? true : m.ms === filter)).slice(0, 18);
+  const liveCount = matches.filter((m) => m.ms === 'live').length;
+  const filtered = matches.filter((m) => (filter === 'all' ? true : m.ms === filter)).slice(0, 24);
 
   const handleOpenScorecard = async (id: string) => {
     setError(null);
@@ -96,16 +110,21 @@ export function RealMatchesPanel({ user, onImportedMatch }: RealMatchesPanelProp
   };
 
   return (
-    <section className="card" style={{ marginTop: 14 }} aria-label="Real-world Today Matches from CricAPI">
+    <section className="card" style={{ marginTop: 14 }} aria-label="Real-world Today Matches">
       <div className="card-header">
         <h2 className="card-title">
           <Globe size={15} color="#10b981" />
-          Today&apos;s Real Matches (CricAPI Live Feed)
+          Today&apos;s Real Matches (DataSportsAPI &amp; CricAPI)
+          {liveCount > 0 && (
+            <span className="status-pill live" style={{ padding: '2px 8px', fontSize: 10 }}>
+              {liveCount} LIVE NOW
+            </span>
+          )}
         </h2>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {quota?.hitsLimit && (
             <span style={{ fontSize: 11, color: 'var(--text-muted)' }} className="tabular-nums">
-              Quota: {quota.hitsToday ?? 0}/{quota.hitsLimit}
+              CricAPI Quota: {quota.hitsToday ?? 0}/{quota.hitsLimit}
             </span>
           )}
           <button
@@ -113,7 +132,7 @@ export function RealMatchesPanel({ user, onImportedMatch }: RealMatchesPanelProp
             className="btn btn-sm"
             disabled={loading}
             onClick={() => void loadFeed(true)}
-            title="Refresh live matches (cached 60s automatically to protect quota)"
+            title="Refresh live matches"
           >
             <RefreshCw size={13} /> Refresh
           </button>
@@ -128,14 +147,18 @@ export function RealMatchesPanel({ user, onImportedMatch }: RealMatchesPanelProp
             className={`btn btn-sm ${filter === tab ? 'btn-primary' : ''}`}
             onClick={() => setFilter(tab)}
           >
-            {tab === 'all' ? `All (${matches.length})` : tab === 'live' ? 'Live' : tab === 'fixture' ? 'Upcoming Today' : 'Results'}
+            {tab === 'all'
+              ? `All (${matches.length})`
+              : tab === 'live'
+              ? `Live (${liveCount})`
+              : tab === 'fixture'
+              ? 'Upcoming Today'
+              : 'Results'}
           </button>
         ))}
       </div>
 
-      {error && (
-        <div style={{ fontSize: 12, color: '#fca5a5', marginBottom: 8 }}>{error}</div>
-      )}
+      {error && <div style={{ fontSize: 12, color: '#fca5a5', marginBottom: 8 }}>{error}</div>}
 
       {loading && matches.length === 0 ? (
         <div className="skeleton" style={{ height: 76 }} />
@@ -143,7 +166,7 @@ export function RealMatchesPanel({ user, onImportedMatch }: RealMatchesPanelProp
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(265px, 1fr))',
             gap: 10,
           }}
         >
@@ -154,7 +177,7 @@ export function RealMatchesPanel({ user, onImportedMatch }: RealMatchesPanelProp
                 padding: 10,
                 borderRadius: 12,
                 background: 'var(--bg-input)',
-                border: `1px solid ${m.ms === 'live' ? 'rgba(16, 185, 129, 0.45)' : 'var(--border-subtle)'}`,
+                border: `1px solid ${m.ms === 'live' ? 'rgba(16, 185, 129, 0.55)' : 'var(--border-subtle)'}`,
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
@@ -171,7 +194,7 @@ export function RealMatchesPanel({ user, onImportedMatch }: RealMatchesPanelProp
                       borderRadius: 6,
                       background:
                         m.ms === 'live'
-                          ? 'rgba(16,185,129,0.2)'
+                          ? 'rgba(16,185,129,0.22)'
                           : m.ms === 'fixture'
                           ? 'rgba(56,189,248,0.16)'
                           : 'rgba(148,163,184,0.15)',
@@ -181,19 +204,28 @@ export function RealMatchesPanel({ user, onImportedMatch }: RealMatchesPanelProp
                     {m.ms.toUpperCase()} • {m.matchType}
                   </span>
                   <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-                    <Calendar size={10} style={{ display: 'inline', marginRight: 3 }} />
-                    {m.dateTimeGMT ? new Date(`${m.dateTimeGMT}Z`).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}
+                    {m.provider || 'CricAPI'} •{' '}
+                    <Calendar size={10} style={{ display: 'inline', marginRight: 2 }} />
+                    {m.dateTimeGMT
+                      ? new Date(`${m.dateTimeGMT}Z`).toLocaleString([], {
+                          month: 'short',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })
+                      : ''}
                   </span>
                 </div>
 
-                <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>
-                  {m.shortNames[0]} vs {m.shortNames[1]}
+                <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 3 }}>
+                  {m.shortNames[0]} vs {m.shortNames[1]}{' '}
+                  <span style={{ fontSize: 11, fontWeight: 500, color: 'var(--text-secondary)' }}>({m.name})</span>
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginBottom: 4 }}>
-                  {m.series || m.name}
+                  {m.series || m.venue || ''}
                 </div>
                 {(m.scoreText[0] || m.scoreText[1]) && (
-                  <div style={{ fontSize: 12, fontWeight: 600, color: '#e2e8f0' }} className="tabular-nums">
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#e2e8f0' }} className="tabular-nums">
                     {m.shortNames[0]}: {m.scoreText[0] || '—'} • {m.shortNames[1]}: {m.scoreText[1] || '—'}
                   </div>
                 )}
@@ -240,6 +272,7 @@ export function RealMatchesPanel({ user, onImportedMatch }: RealMatchesPanelProp
               <strong>{selectedScorecard.name}</strong>
               <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
                 {selectedScorecard.venue} • {selectedScorecard.status}
+                {selectedScorecard.id.startsWith('ds:') && ' • Auto-refreshing every 15s'}
               </div>
             </div>
             <button type="button" className="btn btn-sm" onClick={() => setSelectedScorecard(null)} aria-label="Close scorecard">
@@ -247,34 +280,62 @@ export function RealMatchesPanel({ user, onImportedMatch }: RealMatchesPanelProp
             </button>
           </div>
           {selectedScorecard.scorecard?.map((inn, i) => (
-            <div key={i} style={{ marginTop: 8 }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', marginBottom: 4 }}>{inn.inning}</div>
-              <div style={{ overflowX: 'auto' }}>
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Batter</th>
-                      <th className="num">R</th>
-                      <th className="num">B</th>
-                      <th className="num">4s</th>
-                      <th className="num">6s</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {inn.batting.slice(0, 7).map((b, bi) => (
-                      <tr key={bi}>
-                        <td>
-                          {b.batsman.name}{' '}
-                          <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>{b['dismissal-text'] || ''}</span>
-                        </td>
-                        <td className="num">{b.r}</td>
-                        <td className="num">{b.b}</td>
-                        <td className="num">{b['4s']}</td>
-                        <td className="num">{b['6s']}</td>
+            <div key={i} style={{ marginTop: 10 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#38bdf8', marginBottom: 6 }}>{inn.inning}</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
+                <div style={{ overflowX: 'auto' }}>
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Batter</th>
+                        <th className="num">R</th>
+                        <th className="num">B</th>
+                        <th className="num">4s</th>
+                        <th className="num">6s</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {inn.batting.slice(0, 11).map((b, bi) => (
+                        <tr key={bi}>
+                          <td>
+                            {b.batsman.name}{' '}
+                            <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>{b['dismissal-text'] || ''}</span>
+                          </td>
+                          <td className="num">{b.r}</td>
+                          <td className="num">{b.b}</td>
+                          <td className="num">{b['4s']}</td>
+                          <td className="num">{b['6s']}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {inn.bowling?.length > 0 && (
+                  <div style={{ overflowX: 'auto' }}>
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>Bowler</th>
+                          <th className="num">O</th>
+                          <th className="num">R</th>
+                          <th className="num">W</th>
+                          <th className="num">Econ</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {inn.bowling.map((bw, bwi) => (
+                          <tr key={bwi}>
+                            <td>{bw.bowler.name}</td>
+                            <td className="num">{bw.o}</td>
+                            <td className="num">{bw.r}</td>
+                            <td className="num">{bw.w}</td>
+                            <td className="num">{bw.eco}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             </div>
           ))}
