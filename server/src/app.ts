@@ -10,10 +10,12 @@ import { createEventBus, EventBus } from './bus/eventBus.js';
 import { AppConfig, loadConfig } from './config.js';
 import { MatchSimulatorService } from './cricket/simulator.js';
 import { createStore, Store } from './db/index.js';
+import { CricApiService } from './external/cricApiService.js';
 import { WebSocketHub } from './realtime/wsHub.js';
 import { createAskRouter } from './routes/ask.js';
 import { createAuthRouter } from './routes/auth.js';
 import { createChatRouter } from './routes/chat.js';
+import { createExternalMatchesRouter } from './routes/externalMatches.js';
 import { createHealthRouter } from './routes/health.js';
 import { createMatchesRouter } from './routes/matches.js';
 import { createPredictionsRouter } from './routes/predictions.js';
@@ -42,6 +44,7 @@ export async function createKrikbuzzServer(
   const llm = new LlmClient(config.llm);
   const rateLimiter = new SlidingWindowRateLimiter(5, 10_000);
   const simulator = new MatchSimulatorService(store, bus, llm, config.simulatorIntervalMs);
+  const cricApi = new CricApiService(config);
 
   const app = express();
   app.use(cors());
@@ -58,6 +61,7 @@ export async function createKrikbuzzServer(
   app.use('/api/matches/:id/chat', createChatRouter(store, bus, llm, config.jwtSecret, rateLimiter));
   app.use('/api/matches/:id/ask', createAskRouter(store, llm));
   app.use('/api/matches/:id/simulate', createSimulateRouter(store, simulator, config.jwtSecret));
+  app.use('/api/external', createExternalMatchesRouter(cricApi, store, bus, config.jwtSecret));
 
   // Serve built React PWA static assets when available
   const currentDir = path.dirname(fileURLToPath(import.meta.url));
@@ -105,6 +109,7 @@ export async function createKrikbuzzServer(
 
   const close = async (): Promise<void> => {
     simulator.stop();
+    cricApi.stop();
     await wsHub.close();
     if (!injectedBus) {
       await bus.close();

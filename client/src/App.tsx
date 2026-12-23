@@ -8,6 +8,7 @@ import { FanChatPanel } from './components/FanChatPanel';
 import { HeaderBar } from './components/HeaderBar';
 import { ManhattanWorm } from './components/ManhattanWorm';
 import { PredictionsPanel } from './components/PredictionsPanel';
+import { RealMatchesPanel } from './components/RealMatchesPanel';
 import { ScorecardTable } from './components/ScorecardTable';
 import { ScoreboardHero } from './components/ScoreboardHero';
 import {
@@ -536,6 +537,14 @@ export function App() {
             </div>
           </div>
         </div>
+
+        <RealMatchesPanel
+          user={auth.user}
+          onImportedMatch={async (localMatchId) => {
+            setSelectedMatchId(localMatchId);
+            await hydrateMatch(localMatchId);
+          }}
+        />
       </main>
 
       {authModalOpen && (

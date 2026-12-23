@@ -182,4 +182,49 @@ export const api = {
       token
     );
   },
+  getExternalMatches(refresh = false) {
+    return requestJson<{
+      enabled: boolean;
+      cachedAt: string | null;
+      quota: { hitsToday?: number; hitsLimit?: number } | null;
+      matches: Array<{
+        id: string;
+        name: string;
+        series?: string;
+        matchType: string;
+        status: string;
+        venue?: string;
+        dateTimeGMT: string;
+        ms: 'live' | 'fixture' | 'result' | 'unknown';
+        teams: [string, string];
+        shortNames: [string, string];
+        logos: [string | null, string | null];
+        scoreText: [string, string];
+      }>;
+      error?: string;
+    }>(`/api/external/matches${refresh ? '?refresh=true' : ''}`);
+  },
+  getExternalScorecard(externalId: string) {
+    return requestJson<{
+      scorecard: {
+        id: string;
+        name: string;
+        status: string;
+        venue: string;
+        score: Array<{ inning: string; r: number; w: number; o: number }>;
+        scorecard?: Array<{
+          inning: string;
+          batting: Array<{ batsman: { name: string }; r: number; b: number; '4s': number; '6s': number; 'dismissal-text'?: string }>;
+          bowling: Array<{ bowler: { name: string }; o: number; r: number; w: number; eco: number }>;
+        }>;
+      };
+    }>(`/api/external/matches/${encodeURIComponent(externalId)}/scorecard`);
+  },
+  importExternalMatch(externalId: string, token: string) {
+    return requestJson<{ match: MatchOverview }>(
+      `/api/external/matches/${encodeURIComponent(externalId)}/import`,
+      { method: 'POST', body: '{}' },
+      token
+    );
+  },
 };

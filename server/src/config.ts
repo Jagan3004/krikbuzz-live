@@ -15,6 +15,8 @@ export interface AppConfig {
   adminEmail: string;
   adminPassword: string;
   adminName: string;
+  cricApiKey: string | null;
+  cricApiCacheTtlMs: number;
   llm: {
     geminiApiKey: string | null;
     geminiModel: string;
@@ -42,6 +44,8 @@ export function loadConfig(overrides?: Partial<AppConfig>): AppConfig {
     adminEmail: (process.env.ADMIN_EMAIL || 'admin@krikbuzz.live').trim().toLowerCase(),
     adminPassword: process.env.ADMIN_PASSWORD || 'Admin@1234',
     adminName: process.env.ADMIN_NAME || 'Match Referee',
+    cricApiKey: process.env.CRICAPI_KEY?.trim() || null,
+    cricApiCacheTtlMs: Math.max(10_000, Number(process.env.CRICAPI_CACHE_TTL_MS || 60_000)),
     llm: {
       geminiApiKey: process.env.GEMINI_API_KEY?.trim() || null,
       geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
