@@ -99,6 +99,8 @@ Scores and player figures are computed from persisted balls. Known questions are
 
 Connect a public GitHub repository to a new Render Blueprint, review its plan and disk, enter the environment values, deploy, and open the resulting HTTPS URL in an incognito window. Check `/api/health`, signup, chat, predictions, Q&A, reconnect replay, and WebSockets. Run `npm run test:live -- https://YOUR_DEPLOYED_HOST` and verify a restart preserves database content. The live test measures the spread between arrivals on the test machine, not absolute delivery latency; also measure the server-to-client path with synchronized clocks. This repository does not itself establish a public deployment.
 
+For a temporary free preview, `render-preview.yaml` provisions a free web service and a free Render Postgres database. The web service sleeps after 15 minutes without inbound traffic, and the database expires after 30 days. Consequently the preview is not an always-live submission deployment. Add a runtime LLM key separately through Render's environment settings; without one, the preview uses deterministic fallback responses.
+
 For a two-instance setup use Postgres and Redis with exactly one simulator; real Redis/Postgres integration, global rate limiting, and reconnect-load testing are required before claiming production scaling.
 
 ## 6. AI usage and feature status
