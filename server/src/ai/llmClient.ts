@@ -12,6 +12,14 @@ export interface LlmCompletionResult {
 
 export class LlmClient {
   private readonly cfg: AppConfig['llm'];
+  private lastGeminiWarningAt = 0;
+
+  private warnGemini(reason: string): void {
+    const now = Date.now();
+    if (now - this.lastGeminiWarningAt < 60_000) return;
+    this.lastGeminiWarningAt = now;
+    console.warn(`[AI] Gemini request failed: ${reason}`);
+  }
 
   constructor(cfg: AppConfig['llm']) {
     this.cfg = cfg;
@@ -112,13 +120,18 @@ export class LlmClient {
           },
         }),
       });
-      if (!res.ok) return null;
+      if (!res.ok) {
+        this.warnGemini(`HTTP ${res.status}`);
+        return null;
+      }
       const data = (await res.json()) as {
         candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
       };
       const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+      if (!text) this.warnGemini('empty response');
       return text || null;
-    } catch {
+    } catch (error) {
+      this.warnGemini(error instanceof Error && error.name === 'AbortError' ? 'timeout' : 'network error');
       return null;
     } finally {
       clearTimeout(timer);
