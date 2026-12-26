@@ -1,6 +1,8 @@
 # Krikbuzz Live — Real-Time Cricket Match Centre with AI
 
-Krikbuzz Live is a mobile-first, real-time cricket match centre engineered for low-latency delivery fan-out, lossless WebSocket reconnection replay, live over-prediction leaderboards, moderated fan chat, and strictly grounded AI commentary and Q&A.
+Krikbuzz Live is a mobile-first, real-time cricket match centre with delivery fan-out, WebSocket reconnection replay, over-prediction leaderboards, moderated fan chat, AI-assisted commentary, and scorecard-grounded Q&A.
+
+Preparing for a demo or interview? Start with the plain-language [walkthrough guide](WALKTHROUGH.md).
 
 ---
 
@@ -40,17 +42,17 @@ docker compose up --build
 ### Core Mandatory Requirements (M1–M7)
 - **M1 Auth & Roles:** `scrypt` salted password hashing (`crypto.timingSafeEqual`), signed JWT Bearer tokens, server-enforced `fan` and `admin` roles. Public `/api/auth/signup` always assigns `fan`.
 - **M2 Live Feed & Scorecard:** Every delivery gets a monotonically increasing integer `seq` (`UNIQUE(match_id, seq)`). Cricket rules engine accurately computes legal balls vs wides/no-balls/byes/leg-byes, strike rotation, overs (`0.1`..`1.0`), CRR, target, RRR, and fall of wickets. Built-in ball simulator drives `demo` continuously every `2.5s` (`<= 3s`) and loops across match cycles without resetting `seq` backwards.
-- **M3 Realtime WebSocket & Reconnect Replay:** Native WebSocket server at `/ws?matchId=<id>&since=<seq>` fans out every ball in `< 10ms` (pre-serialized once per broadcast). Reconnecting clients send `?since=<seq>` and get every missed ball in exact ascending `seq` order before live frames via a deterministic `REPLAYING -> drain liveQueue -> LIVE` state machine.
+- **M3 Realtime WebSocket & Reconnect Replay:** Native WebSocket server at `/ws?matchId=<id>&since=<seq>` fans out ball events. Reconnecting clients send `?since=<seq>` and get missed balls in ascending `seq` order before live frames via a `REPLAYING -> drain liveQueue -> LIVE` state machine. Public end-to-end latency still needs independent measurement.
 - **M4 Over Predictions & Leaderboard:** Fans predict the next over's run bucket (`0-5`, `6-10`, `11+`). Enforces DB uniqueness `(user_id, match_id, cycle, innings, over_num)`, locks as soon as the 1st ball of that over is bowled (`HTTP 409`), scores on over completion (`+10` exact, `+3` adjacent, `0` distant), and broadcasts live leaderboard updates.
 - **M5 Fan Chat:** Realtime match-scoped chat with a sliding-window rate limit (`5 messages / 10 seconds` -> `HTTP 429`) and dual-layer cricket-aware AI moderation blocking abuse (`HTTP 422`) while allowing harmless cricket idioms (`"killer yorker!"`, `"smash him for six!"`).
 - **M6 Grounded AI Commentary & "Ask the Match":**
-  - **M6(a):** Non-blocking two-phase ball commentary — instant play-by-play fans out immediately (`< 5ms`), while grounded LLM commentary runs asynchronously from the sealed delivery JSON and pushes a `commentary` upgrade over WS.
+  - **M6(a):** Non-blocking two-phase ball commentary — instant play-by-play fans out first, while LLM commentary runs asynchronously from delivery data and pushes a `commentary` upgrade over WS. Model output is checked but can still contain factual mistakes.
 - **M6(b):** "Ask the Match" renders answers deterministically from stored deliveries. For otherwise unrecognized questions, an optional LLM selects a supported intent; its free-form output is never displayed. Unknown topics are refused.
 - **M7 Product Quality:** Mobile-first broadcast UI, responsive 3-column desktop / tabbed mobile layout, loading skeletons, offline/error banners, keyboard focus rings, and `aria-live` score announcements.
 
 ### Good-to-Have & Bonus Features
 - **G1 Multi-Instance Redis Pub/Sub:** `RedisEventBus` (`ioredis`) supports fan-out across instances. The automated two-instance test uses an in-memory broker; a real Redis/Postgres deployment still needs end-to-end verification. Chat rate limits are per instance.
-- **G2 AI Innings Summary:** Automatically produces and broadcasts 3 grounded highlights when an innings finishes.
+- **G2 AI Innings Summary:** Automatically produces and broadcasts 3 highlights when an innings finishes; model output is checked but may still contain errors.
 - **Bonus 1 — Wicket Notifications:** The open application can display browser notifications when it receives a wicket (plus optional synthesized Web Audio cues). This is not background Web Push: it does not subscribe a closed app to a push service.
 - **Bonus 2 — Offline PWA Scorecard:** `manifest.webmanifest`, `sw.js`, and `localStorage` scorecard caching keep the full batting/bowling scorecard readable offline, plus a **"Drop Network"** toggle in the header to demonstrate offline caching and live catch-up!
 - **Bonus 3 — Voice "Ask the Match":** Web Speech API microphone input + optional `speechSynthesis` voice readout.
