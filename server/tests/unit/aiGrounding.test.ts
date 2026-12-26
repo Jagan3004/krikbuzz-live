@@ -125,4 +125,16 @@ describe('AI Grounding & Anti-Hallucination Guardrails', () => {
     expect(verifyAnswerNumbersAgainstFacts('R. Sharma scored 6 runs off 2 balls.', pack)).toBe(true);
     expect(verifyAnswerNumbersAgainstFacts('R. Sharma scored 87 runs off 42 balls.', pack)).toBe(false);
   });
+
+  it('never returns free-form model text as a match statistic', async () => {
+    const match = createSeedMatches()[0];
+    const balls = makeBalls();
+    const { scorecard } = deriveMatchScorecard(match, balls);
+    const llm = { isConfigured: true, complete: async () => ({ text: 'Y. Jaiswal scored 6 runs', provider: 'groq' }) } as unknown as LlmClient;
+    const result = await answerMatchQuestion('Who is the top scorer?', scorecard, balls, llm);
+    expect(result.answer).toContain('R. Sharma');
+    expect(result.answer).not.toContain('Y. Jaiswal scored 6');
+    const unsupported = await answerMatchQuestion('What is the color of the pitch?', scorecard, balls, llm);
+    expect(unsupported.refused).toBe(true);
+  });
 });

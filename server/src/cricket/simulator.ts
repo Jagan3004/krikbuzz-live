@@ -333,19 +333,22 @@ export class MatchSimulatorService {
 
       // G2: Generate & broadcast 3-highlight AI Innings Summary when an innings finishes
       if (completedInningsInfo) {
-        const summary = await generateInningsSummary(scorecard, completedInningsInfo.innings, allCycleBalls, this.llm);
-        await this.store.upsertInningsSummary(summary);
-        scorecard.inningsSummaries = await this.store.getInningsSummaries(matchId, updatedMatch.currentCycle);
-        await this.bus.publish(matchId, {
-          type: 'innings_summary',
-          matchId,
-          summary,
-        });
+        void this.publishInningsSummary(scorecard, completedInningsInfo.innings, allCycleBalls);
       }
 
       return { ball, scorecard };
     } finally {
       this.inFlight.delete(matchId);
+    }
+  }
+
+  private async publishInningsSummary(scorecard: ReturnType<typeof deriveMatchScorecard>['scorecard'], innings: 1 | 2, balls: BallEvent[]): Promise<void> {
+    try {
+      const summary = await generateInningsSummary(scorecard, innings, balls, this.llm);
+      await this.store.upsertInningsSummary(summary);
+      await this.bus.publish(scorecard.matchId, { type: 'innings_summary', matchId: scorecard.matchId, summary });
+    } catch (error) {
+      console.error('[simulator] Innings summary failed:', error);
     }
   }
 

@@ -403,6 +403,11 @@ export function App() {
         onOpenAuth={() => setAuthModalOpen(true)}
         onLogout={handleLogout}
         instanceInfo={instanceInfo}
+        onNavigate={(section) => {
+          setMobileTab(section);
+          if (section === 'scorecard') setShowFullScorecardDesktop(true);
+          if (section === 'live') setShowFullScorecardDesktop(false);
+        }}
       />
 
       {(isSimulatedDrop || isNavigatorOffline) && (
@@ -439,6 +444,21 @@ export function App() {
       )}
 
       <main>
+        <div className="section-heading" id="real-matches">
+          <div><span className="eyebrow">FOLLOW THE ACTION</span><h2>Cricket scores</h2></div>
+          <span className="section-heading-note">Live matches, results and more</span>
+        </div>
+        <RealMatchesPanel
+          user={auth.user}
+          onImportedMatch={async (localMatchId) => {
+            setSelectedMatchId(localMatchId);
+            await hydrateMatch(localMatchId);
+          }}
+        />
+        <div className="section-heading match-centre-heading" id="match-centre">
+          <div><span className="eyebrow">BALL BY BALL</span><h2>Match centre</h2></div>
+          <span className="demo-label">{selectedMatchId === 'demo' || selectedMatchId === 't5-blitz' ? 'SIMULATED MATCH' : 'MATCH CENTRE'}</span>
+        </div>
         <ScoreboardHero scorecard={scorecard} loading={loading} />
 
         <nav className="mobile-tabs" role="tablist" aria-label="Match Centre Sections">
@@ -538,13 +558,6 @@ export function App() {
           </div>
         </div>
 
-        <RealMatchesPanel
-          user={auth.user}
-          onImportedMatch={async (localMatchId) => {
-            setSelectedMatchId(localMatchId);
-            await hydrateMatch(localMatchId);
-          }}
-        />
       </main>
 
       {authModalOpen && (

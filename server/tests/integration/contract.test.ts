@@ -153,7 +153,44 @@ describe('Krikbuzz Live API Contract Tests', () => {
       .send({ action: 'complete_innings' });
     expect(endInn.status).toBe(200);
     expect(endInn.body.scorecard.innings1.completed).toBe(true);
-    expect(endInn.body.scorecard.inningsSummaries.length).toBeGreaterThanOrEqual(1);
-    expect(endInn.body.scorecard.inningsSummaries[0].highlights).toHaveLength(3);
+    // Summary generation is asynchronous so a slow model never stalls balls.
+    let summaries = await ctx.store.getInningsSummaries('t5-blitz', 1);
+    const summaryDeadline = Date.now() + 2000;
+    while (!summaries.length && Date.now() < summaryDeadline) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      summaries = await ctx.store.getInningsSummaries('t5-blitz', 1);
+    }
+    expect(summaries[0].highlights).toHaveLength(3);
+  });
+
+  it('rechecks the over lock inside the prediction write transaction', async () => {
+    ctx = await createKrikbuzzServer({ sqlitePath: ':memory:', simulatorEnabled: false, redisUrl: null });
+    const user = await ctx.store.findUserByEmail('fan@krikbuzz.live');
+    expect(user).not.toBeNull();
+    const input = { id: 'late-prediction', userId: user!.id, userName: user!.name, matchId: 'demo', cycle: 1, innings: 1 as const, over: 1, bucket: '0-5' as const };
+    await expect(ctx.store.createPrediction({ ...input, id: 'future', over: 2 })).rejects.toThrow(/next over/);
+    expect(await ctx.store.hasOverStarted('demo', 1, 1, 1)).toBe(false);
+    await ctx.simulator.simulateNextBall('demo');
+    await expect(ctx.store.createPrediction(input)).rejects.toThrow(/started|changed/);
+    expect(await ctx.store.getUserPredictions('demo', user!.id, 1)).toHaveLength(0);
+  });
+
+  it('does not wait for an innings-summary model before releasing the simulator', async () => {
+    ctx = await createKrikbuzzServer({ sqlitePath: ':memory:', simulatorEnabled: false, redisUrl: null });
+    let resolveModel!: (value: null) => void;
+    const slowModel = new Promise<null>((resolve) => { resolveModel = resolve; });
+    Object.defineProperty(ctx.llm, 'isConfigured', { get: () => true });
+    ctx.llm.complete = async () => slowModel;
+    try {
+      for (let i = 0; i < 29; i++) await ctx.simulator.simulateNextBall('t5-blitz', { runs: 0, isWicket: false });
+      const completed = await Promise.race([
+        ctx.simulator.simulateNextBall('t5-blitz', { runs: 0, isWicket: false }).then(() => true),
+        new Promise<false>((resolve) => setTimeout(() => resolve(false), 500)),
+      ]);
+      expect(completed).toBe(true);
+    } finally {
+      resolveModel(null);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
   });
 });

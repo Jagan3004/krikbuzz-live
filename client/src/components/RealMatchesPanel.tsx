@@ -65,6 +65,15 @@ export function RealMatchesPanel({ user, onImportedMatch }: RealMatchesPanelProp
     void loadFeed(false);
   }, []);
 
+  // Keep fixture cards reasonably fresh without burning through free-provider
+  // quotas. A manual Refresh remains available for an immediate check.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      void loadFeed(false);
+    }, 5 * 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
   // Auto-refresh an open live DataSportsAPI scorecard every 15s
   useEffect(() => {
     if (!selectedScorecard?.id.startsWith('ds:')) return;
@@ -76,10 +85,6 @@ export function RealMatchesPanel({ user, onImportedMatch }: RealMatchesPanelProp
     }, 15_000);
     return () => window.clearInterval(timer);
   }, [selectedScorecard?.id]);
-
-  if (!enabled && !loading) {
-    return null;
-  }
 
   const liveCount = matches.filter((m) => m.ms === 'live').length;
   const filtered = matches.filter((m) => (filter === 'all' ? true : m.ms === filter)).slice(0, 24);
@@ -110,11 +115,11 @@ export function RealMatchesPanel({ user, onImportedMatch }: RealMatchesPanelProp
   };
 
   return (
-    <section className="card" style={{ marginTop: 14 }} aria-label="Real-world Today Matches">
+    <section className="card real-matches" aria-label="Real-world Today Matches">
       <div className="card-header">
         <h2 className="card-title">
           <Globe size={15} color="#10b981" />
-          Today&apos;s Real Matches (DataSportsAPI &amp; CricAPI)
+          Matches
           {liveCount > 0 && (
             <span className="status-pill live" style={{ padding: '2px 8px', fontSize: 10 }}>
               {liveCount} LIVE NOW
@@ -158,12 +163,15 @@ export function RealMatchesPanel({ user, onImportedMatch }: RealMatchesPanelProp
         ))}
       </div>
 
-      {error && <div style={{ fontSize: 12, color: '#fca5a5', marginBottom: 8 }}>{error}</div>}
+      {error && <div className="provider-error" role="status">Live match data is temporarily unavailable. {matches.length > 0 ? 'Showing available results.' : 'Please try again later.'}</div>}
 
       {loading && matches.length === 0 ? (
         <div className="skeleton" style={{ height: 76 }} />
+      ) : filtered.length === 0 ? (
+        <div className="matches-empty">{!enabled && !error ? 'Connect a cricket data provider to see real matches here.' : 'No matches available in this category right now.'}</div>
       ) : (
         <div
+          className="real-match-grid"
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fill, minmax(265px, 1fr))',
@@ -173,6 +181,7 @@ export function RealMatchesPanel({ user, onImportedMatch }: RealMatchesPanelProp
           {filtered.map((m) => (
             <article
               key={m.id}
+              className="real-match-card"
               style={{
                 padding: 10,
                 borderRadius: 12,
@@ -225,11 +234,11 @@ export function RealMatchesPanel({ user, onImportedMatch }: RealMatchesPanelProp
                   {m.series || m.venue || ''}
                 </div>
                 {(m.scoreText[0] || m.scoreText[1]) && (
-                  <div style={{ fontSize: 12, fontWeight: 700, color: '#e2e8f0' }} className="tabular-nums">
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-primary)' }} className="tabular-nums">
                     {m.shortNames[0]}: {m.scoreText[0] || '—'} • {m.shortNames[1]}: {m.scoreText[1] || '—'}
                   </div>
                 )}
-                <div style={{ fontSize: 11, color: '#fbbf24', marginTop: 3 }}>{m.status}</div>
+                <div style={{ fontSize: 11, color: 'var(--match-accent)', marginTop: 3 }}>{m.status}</div>
               </div>
 
               <div style={{ display: 'flex', gap: 6 }}>

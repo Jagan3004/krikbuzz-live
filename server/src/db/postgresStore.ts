@@ -14,6 +14,7 @@ import {
   UserRole,
 } from '../types.js';
 import { ConflictError, Store } from './store.js';
+import { deriveMatchScorecard } from '../cricket/engine.js';
 
 function mapUserPublic(row: Record<string, unknown>): UserPublic {
   return {
@@ -514,18 +515,40 @@ export class PostgresStore implements Store {
     bucket: PredictionBucket;
   }): Promise<PredictionRecord> {
     const createdAt = new Date().toISOString();
+    const client = await this.pool.connect();
     try {
-      await this.pool.query(
+      await client.query('BEGIN');
+      // Ball insertion locks this same match row, so neither operation can
+      // pass the over boundary between this check and the insert.
+      const match = await client.query('SELECT * FROM matches WHERE id = $1 FOR UPDATE', [input.matchId]);
+      const started = await client.query(
+        'SELECT 1 FROM balls WHERE match_id = $1 AND cycle = $2 AND (innings > $3 OR (innings = $3 AND over_num >= $4)) LIMIT 1',
+        [input.matchId, input.cycle, input.innings, input.over]
+      );
+      const row = match.rows[0];
+      if (!row || Number(row.current_cycle) !== input.cycle || row.status === 'completed' || Number(row.current_innings) > input.innings || started.rows.length > 0) {
+        throw new ConflictError('This over has started or the match cycle has changed');
+      }
+      const cycleRows = await client.query('SELECT * FROM balls WHERE match_id = $1 AND cycle = $2 ORDER BY seq ASC', [input.matchId, input.cycle]);
+      const next = deriveMatchScorecard(mapMatch(row as Record<string, unknown>), cycleRows.rows.map((r) => mapBall(r as Record<string, unknown>))).scorecard.nextPredictable;
+      if (!next || next.innings !== input.innings || next.over !== input.over) {
+        throw new ConflictError('Predictions are only open for the next over');
+      }
+      await client.query(
         `INSERT INTO predictions (
           id, user_id, user_name, match_id, cycle, innings, over_num, bucket, status, points_awarded, created_at
         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'pending',0,$9)`,
         [input.id, input.userId, input.userName, input.matchId, input.cycle, input.innings, input.over, input.bucket, createdAt]
       );
+      await client.query('COMMIT');
     } catch (err: unknown) {
+      await client.query('ROLLBACK');
       if ((err as { code?: string }).code === '23505') {
         throw new ConflictError('You have already submitted a prediction for this over');
       }
       throw err;
+    } finally {
+      client.release();
     }
     return {
       id: input.id,

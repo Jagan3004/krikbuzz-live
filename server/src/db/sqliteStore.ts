@@ -20,6 +20,7 @@ import {
   UserRole,
 } from '../types.js';
 import { ConflictError, Store } from './store.js';
+import { deriveMatchScorecard } from '../cricket/engine.js';
 
 function mapUserPublic(row: Record<string, unknown>): UserPublic {
   return {
@@ -561,7 +562,21 @@ export class SqliteStore implements Store {
     bucket: PredictionBucket;
   }): Promise<PredictionRecord> {
     const createdAt = new Date().toISOString();
+    // Serialize the lock check with ball insertion using the same write lock.
+    this.db.exec('BEGIN IMMEDIATE');
     try {
+      const match = this.db.prepare('SELECT * FROM matches WHERE id = ?').get(input.matchId) as Record<string, unknown> | undefined;
+      const started = this.db.prepare(
+        'SELECT 1 FROM balls WHERE match_id = ? AND cycle = ? AND (innings > ? OR (innings = ? AND over_num >= ?)) LIMIT 1'
+      ).get(input.matchId, input.cycle, input.innings, input.innings, input.over);
+      if (!match || Number(match.current_cycle) !== input.cycle || match.status === 'completed' || Number(match.current_innings) > input.innings || started) {
+        throw new ConflictError('This over has started or the match cycle has changed');
+      }
+      const cycleRows = this.db.prepare('SELECT * FROM balls WHERE match_id = ? AND cycle = ? ORDER BY seq ASC').all(input.matchId, input.cycle) as Record<string, unknown>[];
+      const next = deriveMatchScorecard(mapMatch(match), cycleRows.map(mapBall)).scorecard.nextPredictable;
+      if (!next || next.innings !== input.innings || next.over !== input.over) {
+        throw new ConflictError('Predictions are only open for the next over');
+      }
       this.db
         .prepare(
           `INSERT INTO predictions (
@@ -569,7 +584,9 @@ export class SqliteStore implements Store {
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0, ?)`
         )
         .run(input.id, input.userId, input.userName, input.matchId, input.cycle, input.innings, input.over, input.bucket, createdAt);
+      this.db.exec('COMMIT');
     } catch (err: unknown) {
+      this.db.exec('ROLLBACK');
       const msg = err instanceof Error ? err.message : String(err);
       if (msg.toLowerCase().includes('unique')) {
         throw new ConflictError('You have already submitted a prediction for this over');

@@ -401,8 +401,9 @@ export async function answerMatchQuestion(
   const factPack = buildVerifiedFactPack(scorecard, cycleBalls);
   const local = deterministicAnswer(question, scorecard, factPack);
 
-  // If deterministic gate flagged unanswerable topic, refuse immediately without LLM guessing
-  if (local.refused && UNANSWERABLE_TOPICS.some((rx) => rx.test(question))) {
+  // Never let the model rewrite a fact or return free-form statistics. For
+  // recognized questions we render the answer directly from the scorecard.
+  if (!local.refused || UNANSWERABLE_TOPICS.some((rx) => rx.test(question))) {
     return { ...local, source: 'grounded-local' };
   }
 
@@ -415,17 +416,13 @@ export async function answerMatchQuestion(
       {
         role: 'system',
         content: [
-          'You are the "Ask the Match" grounded cricket Q&A assistant.',
-          'STRICT RULES:',
-          '1. Answer ONLY using facts and numbers explicitly present in the MATCH_FACTS JSON.',
-          '2. NEVER invent, estimate, or pull numbers from general knowledge (no career stats, weather, crowd counts, or predictions).',
-          '3. If the MATCH_FACTS JSON does not contain the answer (or asks about players/teams/events not in MATCH_FACTS), explicitly refuse by saying the stored match data does not contain that information.',
-          '4. Keep answers concise (1-3 sentences).',
+          'Classify the cricket question. Return exactly one of TOP_SCORER, TOP_WICKETS, SCORE, BOUNDARIES, EXTRAS, PARTNERSHIP, or UNKNOWN.',
+          'Use UNKNOWN for questions about a specific named player, external facts, forecasts, or anything outside these exact categories. Do not answer the question.',
         ].join('\n'),
       },
       {
         role: 'user',
-        content: `MATCH_FACTS:\n${JSON.stringify(factPack)}\n\nQUESTION: ${question}`,
+        content: `QUESTION: ${JSON.stringify(question)}`,
       },
     ],
     { maxTokens: 180, temperature: 0.1, timeoutMs: 4500 }
@@ -435,16 +432,17 @@ export async function answerMatchQuestion(
     return { ...local, source: 'grounded-local' };
   }
 
-  const answerText = completion.text.trim();
-  // Code-level anti-hallucination verifier: ensure every number in LLM answer exists in MATCH_FACTS
-  if (!verifyAnswerNumbersAgainstFacts(answerText, factPack)) {
+  const canonicalQuestions: Record<string, string> = {
+    TOP_SCORER: 'Who is the top scorer?',
+    TOP_WICKETS: 'Who took the most wickets?',
+    SCORE: 'What is the current score?',
+    BOUNDARIES: 'How many fours and sixes?',
+    EXTRAS: 'How many extras?',
+    PARTNERSHIP: 'What is the partnership?',
+  };
+  const canonical = canonicalQuestions[completion.text.trim()];
+  if (!canonical) {
     return { ...local, source: 'grounded-local' };
   }
-
-  return {
-    answer: answerText,
-    grounded: true,
-    refused: false,
-    source: 'ai',
-  };
+  return { ...deterministicAnswer(canonical, scorecard, factPack), source: 'ai' };
 }

@@ -66,7 +66,7 @@ export function ScoreboardHero({ scorecard, loading }: ScoreboardHeroProps) {
               </div>
               <div className="metric-chip">
                 <span style={{ color: 'var(--text-muted)' }}>RRR</span>
-                <strong className="tabular-nums" style={{ color: '#fbbf24' }}>
+                <strong className="tabular-nums" style={{ color: 'var(--match-accent)' }}>
                   {(scorecard.requiredRunRate ?? 0).toFixed(2)}
                 </strong>
               </div>
@@ -102,7 +102,7 @@ export function ScoreboardHero({ scorecard, loading }: ScoreboardHeroProps) {
             alignItems: 'center',
             gap: 6,
             fontSize: 13,
-            color: '#fcd34d',
+            color: 'var(--match-accent)',
             fontWeight: 600,
           }}
         >

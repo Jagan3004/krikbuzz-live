@@ -1,0 +1,105 @@
+/* A light, editorial cricket scoreboard with Krikbuzz's own identity. */
+:root {
+  color-scheme: light;
+  --bg-canvas: #e9ebed;
+  --bg-card: #fff;
+  --bg-card-elevated: #f2f5f4;
+  --bg-input: #f7f8f8;
+  --border-subtle: #e2e6e5;
+  --border-strong: #99c7b9;
+  --text-primary: #222b29;
+  --text-secondary: #606d69;
+  --text-muted: #73807c;
+  --emerald: #087e5b;
+  --sky: #087e5b;
+  --match-accent: #a43331;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+html, body { background: var(--bg-canvas); }
+body { color: var(--text-primary); }
+.app-shell { max-width: 1280px; padding: 0 24px 48px; }
+.site-header { background: #07845f; color: #fff; }
+.top-header { position: static; padding: 16px 22px; background: transparent; border: 0; backdrop-filter: none; gap: 14px; }
+.brand-group { gap: 10px; }
+.brand-logo { width: 37px; height: 37px; border-radius: 50%; background: #fff; color: #087e5b; box-shadow: none; font-size: 13px; }
+.brand-title { color: #fff; font-size: 23px; line-height: 1; letter-spacing: -1px; }
+.brand-title span { color: #e5ec71; }
+.brand-subtitle { display: block; color: #cbe7dc; font-size: 9px; font-weight: 700; letter-spacing: 1.4px; margin-top: 5px; }
+.header-controls { gap: 7px; }
+.top-header .btn, .top-header .select-pill, .top-header .status-pill { background: rgba(255,255,255,.13); border-color: rgba(255,255,255,.28); color: #fff; border-radius: 4px; }
+.top-header .btn:hover:not(:disabled) { background: rgba(255,255,255,.24); }
+.top-header .btn-primary { background: #fff; color: #087e5b; }
+.top-header select option { color: #222; background: #fff; }
+.top-header .status-pill.live { color: #fff; }
+.primary-nav { display: flex; align-items: stretch; overflow-x: auto; background: #076c50; scrollbar-width: none; padding: 0 11px; }
+.primary-nav::-webkit-scrollbar { display: none; }
+.primary-nav a { flex: 0 0 auto; padding: 13px 14px; color: #fff; font-size: 13px; font-weight: 600; text-decoration: none; }
+.primary-nav a:hover, .primary-nav a:focus-visible { background: rgba(0,0,0,.15); }
+main { background: #f7f8f7; padding: 1px 20px 24px; }
+.section-heading { display: flex; align-items: end; justify-content: space-between; gap: 10px; margin: 27px 0 14px; scroll-margin-top: 16px; }
+.section-heading h2 { margin: 4px 0 0; font-size: 23px; line-height: 1.15; letter-spacing: -.5px; }
+.eyebrow { color: #07845f; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; }
+.section-heading-note { color: var(--text-muted); font-size: 12px; }
+.match-centre-heading { margin-top: 30px; }
+.demo-label { color: #8e5a05; background: #fff1cf; border-radius: 3px; padding: 5px 7px; font-size: 10px; font-weight: 800; letter-spacing: .5px; }
+.card { background: #fff; border: 1px solid #e0e5e3; border-radius: 5px; box-shadow: 0 1px 2px rgba(24,44,37,.04); padding: 17px; }
+.card-title { font-size: 16px; letter-spacing: 0; }
+.card-header { padding-bottom: 12px; margin-bottom: 13px; border-bottom: 1px solid #e9edeb; }
+.real-matches .card-header { border: 0; padding: 0; }
+.real-match-grid { grid-template-columns: none !important; grid-auto-flow: column; grid-auto-columns: minmax(245px, 1fr); overflow-x: auto; padding-bottom: 7px; scrollbar-color: #b5c8be transparent; scrollbar-width: thin; }
+.real-match-card { border-radius: 4px !important; background: #fff !important; border: 1px solid #dde3e0 !important; padding: 14px !important; }
+.real-match-card > div:first-child > div:first-child > span:first-child { color: #087e5b !important; background: #e8f4ee !important; border-radius: 2px !important; }
+.provider-error, .matches-empty { color: #6c7773; font-size: 13px; line-height: 1.5; }
+.provider-error { background: #fff7e5; color: #765525; border-radius: 4px; padding: 10px; margin-bottom: 10px; }
+.matches-empty { padding: 18px 4px 9px; }
+.hero-card { margin-top: 0; background: #fff; border: 1px solid #dce3df; border-top: 3px solid #07845f; }
+.team-tag { color: #087e5b; background: #e8f5ee; border-radius: 3px; }
+.score-figure { color: #222b29; }
+.metric-chip, .crease-box { background: #f7f9f8; border-radius: 4px; }
+.crease-grid { align-items: stretch; }
+.ball-pill.dot { background: #edf0ef; color: #65726d; border-color: #dce3df; }
+.ball-pill.run { background: #e9efec; color: #35453e; border-color: #dce5e0; }
+.ball-pill.four, .ball-pill.six { background: #e4f4ed; color: #087e5b; border-color: #a5d5bd; }
+.ball-pill.wicket { background: #ffeded; color: #b12e30; border-color: #efb5b5; }
+.ball-pill.extra { background: #fff4d9; color: #895b00; border-color: #f1d38e; }
+.dashboard-grid { gap: 14px; }
+.ball-item { background: #fff; border: 0; border-bottom: 1px solid #edf0ee; border-radius: 0; padding: 12px 2px; }
+.ball-item.is-wicket { background: #fff9f8; border-color: #f2d8d5; }
+.ball-item.is-boundary { background: #f4faf6; border-color: #d9ebe0; }
+.ai-badge { background: #eaf4ef; color: #087e5b; border-radius: 3px; }
+.input, .select-pill, .btn, .bucket-btn { border-radius: 4px; }
+.btn { background: #fff; color: #34413b; border-color: #d9e1dd; }
+.btn:hover:not(:disabled) { background: #eef7f1; }
+.btn-primary, .btn-emerald { background: #087e5b; border-color: #087e5b; color: #fff; }
+.btn-primary:hover:not(:disabled), .btn-emerald:hover:not(:disabled) { background: #066c4d; color: #fff; }
+.status-pill.live { color: #087e5b; background: #e8f5ee; border-color: #bee1ce; }
+.status-pill.reconnecting { color: #805600; }
+.status-pill.offline { color: #a92d2d; }
+.tab-btn { border: 0; border-radius: 0; background: transparent; }
+.tab-btn.active { background: transparent; border-bottom: 3px solid #07845f; color: #087e5b; }
+.mobile-tabs { background: #fff; border: 1px solid #e0e5e3; padding: 0 4px; margin-top: 12px; }
+.bucket-btn { background: #f7f9f8; }
+.data-table td { border-color: #edf0ee; }
+.skeleton { background: linear-gradient(90deg,#eff2f0 25%,#e3e9e5 50%,#eff2f0 75%); background-size: 200% 100%; }
+.alert-banner.offline { color: #8b2929; }
+.alert-banner.catchup { color: #08734f; }
+
+@media (min-width: 1080px) { .dashboard-grid { grid-template-columns: 1.4fr 1fr 1fr; } }
+@media (max-width: 767px) {
+  .app-shell { padding: 0 0 30px; }
+  .top-header { padding: 13px 14px; }
+  .brand-title { font-size: 20px; }
+  .header-controls { width: 100%; }
+  .header-controls .select-pill { flex: 1 1 180px; min-width: 0; }
+  .primary-nav { padding: 0 3px; }
+  .primary-nav a { padding: 12px 10px; font-size: 12px; }
+  main { padding: 1px 12px 20px; }
+  .section-heading { margin-top: 22px; }
+  .section-heading h2 { font-size: 21px; }
+  .section-heading-note { display: none; }
+  .card { padding: 14px; }
+  .real-match-grid { grid-auto-columns: minmax(245px, 82%); }
+  .hero-metrics { gap: 6px; }
+  .metric-chip { padding: 6px 8px; }
+}

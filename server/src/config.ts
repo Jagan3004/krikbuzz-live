@@ -62,5 +62,14 @@ export function loadConfig(overrides?: Partial<AppConfig>): AppConfig {
       openaiModel: process.env.OPENAI_MODEL || 'gpt-4o-mini',
     },
   };
-  return { ...base, ...overrides };
+  const config = { ...base, ...overrides };
+  if (config.nodeEnv === 'production') {
+    if (config.jwtSecret.length < 32 || config.jwtSecret.startsWith('replace-with-') || config.jwtSecret === 'krikbuzz-live-dev-secret-change-me' || config.jwtSecret === 'krikbuzz-cluster-secret') {
+      throw new Error('Production requires a unique JWT_SECRET of at least 32 characters');
+    }
+    if (config.adminPassword.length < 12 || config.adminPassword === 'Admin@1234') {
+      throw new Error('Production requires a unique ADMIN_PASSWORD of at least 12 characters');
+    }
+  }
+  return config;
 }

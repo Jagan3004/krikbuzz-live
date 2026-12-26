@@ -41,7 +41,7 @@ export function CommentaryFeed({ balls, summaries, loading }: CommentaryFeedProp
                 marginBottom: 8,
               }}
             >
-              <div style={{ fontSize: 13, fontWeight: 700, color: '#fde68a', marginBottom: 6 }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--match-accent)', marginBottom: 6 }}>
                 Innings {sum.innings}: {sum.battingTeam} {sum.totalRuns}/{sum.totalWickets} ({sum.oversStr} ov)
               </div>
               <p style={{ margin: '0 0 8px', fontSize: 13, color: 'var(--text-primary)' }}>{sum.summaryText}</p>
